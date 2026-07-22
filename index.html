@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>大宋百商图 - 线上联机</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:'Microsoft YaHei',sans-serif; background:#1a1520; color:#e8d5b0; min-height:100vh; }
+.hidden { display:none !important; }
+
+/* Lobby */
+#lobby { max-width:500px; margin:60px auto; text-align:center; }
+#lobby h1 { font-size:2em; color:#f0c060; margin-bottom:8px; }
+#lobby .sub { color:#8a7a6a; margin-bottom:30px; }
+#lobby input { width:100%; padding:12px; margin:8px 0; border:1px solid #4a3a2a; background:#2a2030; color:#f0c060; border-radius:6px; font-size:1em; }
+#lobby button { padding:12px 32px; margin:8px; border:none; background:#8b5e3c; color:#fff; border-radius:6px; cursor:pointer; font-size:1em; }
+#lobby button:hover { background:#a0704c; }
+#lobby .join-row { display:flex; gap:8px; }
+#lobby .join-row input { flex:1; }
+#lobby .error { color:#e05050; margin:10px 0; }
+
+/* Game board */
+#game { max-width:1400px; margin:0 auto; padding:10px; display:flex; gap:10px; min-height:100vh; }
+.panel { background:#2a2030; border:1px solid #3a3038; border-radius:8px; padding:12px; }
+
+/* Left panel - players */
+#players-panel { flex:0 0 260px; display:flex; flex-direction:column; gap:8px; }
+.player-mini { padding:8px 10px; border-radius:6px; background:#1e1822; border:2px solid transparent; }
+.player-mini.current { border-color:#f0c060; }
+.player-mini .pname { font-weight:bold; font-size:0.95em; }
+.player-mini .pinfo { font-size:0.8em; color:#8a7a6a; margin-top:3px; }
+
+/* Center panel - game area */
+#center-panel { flex:1; display:flex; flex-direction:column; gap:10px; overflow-y:auto; }
+
+/* Customer queue */
+#customer-queue { display:flex; gap:8px; padding:10px; overflow-x:auto; min-height:120px; }
+.customer-card { flex:0 0 130px; background:#3a2830; border:1px solid #5a4040; border-radius:8px; padding:10px; text-align:center; cursor:pointer; position:relative; }
+.customer-card:hover { border-color:#f0c060; }
+.customer-card .c-num { font-size:1.5em; font-weight:bold; color:#f0c060; }
+.customer-card .c-shops { font-size:0.7em; color:#c0a070; margin-top:5px; }
+.customer-card .c-tip { position:absolute; top:4px; right:6px; color:#ffd700; font-size:0.8em; }
+
+/* Shop market */
+#shop-market { display:flex; gap:8px; padding:10px; overflow-x:auto; min-height:100px; }
+.shop-card { flex:0 0 120px; background:#2a3038; border:1px solid #3a4048; border-radius:8px; overflow:hidden; cursor:pointer; transition: transform 0.2s; }
+.shop-card:hover { transform: scale(1.08); border-color:#f0c060; }
+.shop-card .s-img { width:100%; height:160px; background-size:cover; background-position:center top; }
+.shop-card .s-name { font-weight:bold; color:#f0c060; padding:4px 6px 1px; font-size:0.8em; text-align:center; }
+.shop-card .s-desc { font-size:0.65em; color:#8a9aaa; padding:0 6px 6px; text-align:center; }
+
+/* My board */
+#my-board { padding:12px; position:relative; }
+#my-board .board-bg { position:absolute; top:0; left:0; right:0; bottom:0; background:url('images/diji.jpg') center/contain no-repeat; opacity:0.4; border-radius:8px; z-index:0; }
+#my-board .section { margin-bottom:12px; position:relative; z-index:1; }
+#my-board .s-title { font-weight:bold; color:#c0a070; border-bottom:1px solid #3a3020; padding-bottom:4px; margin-bottom:6px; font-size:1em; }
+.foundations { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; }
+.foundation { width:64px; height:64px; border-radius:6px; border:2px dashed #5a4a3a; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:0.6em; text-align:center; cursor:pointer; background:rgba(0,0,0,0.3); color:#aaa; transition:all 0.2s; }
+.foundation:hover { border-color:#f0c060; background:rgba(40,20,10,0.5); }
+.foundation.built { border-style:solid; border-color:#8b6914; background:rgba(20,10,0,0.4); color:#f0c060; font-weight:bold; }
+.foundation.owned { border-style:solid; border-color:#8a6a3a; background:rgba(40,20,0,0.3); color:#d0b070; }
+.foundation .fcost { font-size:0.7em; color:#8a7a6a; }
+.foundation .fcost { font-size:0.7em; color:#8a7a6a; }
+
+/* Actions */
+#actions { display:flex; flex-wrap:wrap; gap:6px; padding:8px 0; }
+#actions button { padding:8px 16px; border:none; border-radius:5px; cursor:pointer; font-size:0.9em; font-weight:bold; }
+#actions button:disabled { opacity:0.4; cursor:default; }
+.btn-buy { background:#4a6a3a; color:#fff; }
+.btn-build { background:#6a4a2a; color:#fff; }
+.btn-serve { background:#8b5e3c; color:#fff; }
+.btn-skip { background:#4a3a4a; color:#aaa; }
+.btn-menu { background:#3a5a6a; color:#fff; }
+.btn-upgrade { background:#6a3a6a; color:#fff; }
+.btn-remove { background:#6a3a3a; color:#fff; }
+.btn-confirm { background:#f0c060; color:#1a1520; }
+
+/* Event */
+#event-banner { background:#4a1a1a; border:1px solid #8a3a3a; padding:8px 12px; border-radius:6px; font-weight:bold; color:#f08080; }
+#event-banner .ev-desc { font-weight:normal; font-size:0.85em; color:#d0a0a0; }
+
+/* Log */
+#log { max-height:150px; overflow-y:auto; font-size:0.75em; color:#6a5a5a; padding:8px; }
+#log .log-line { padding:2px 0; border-bottom:1px solid #1a181a; }
+
+/* Menu cards in my kitchen */
+.kitchen-cards { display:flex; flex-wrap:wrap; gap:4px; }
+.menu-card { padding:4px 8px; border-radius:4px; font-size:0.75em; cursor:pointer; border:1px solid; }
+.menu-card.t4 { background:#2a2a2a; border-color:#4a4a4a; color:#aaa; }
+.menu-card.t3 { background:#2a3020; border-color:#4a5a2a; color:#b0c080; }
+.menu-card.t2 { background:#203030; border-color:#2a4a5a; color:#80b0c0; }
+.menu-card.t1 { background:#302020; border-color:#5a2a2a; color:#f0c060; }
+
+/* Phase indicator */
+#phase-indicator { text-align:center; padding:8px; font-size:1.1em; color:#f0c060; font-weight:bold; }
+
+/* Overlay modals */
+.modal { position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.7); display:flex; align-items:center; justify-content:center; z-index:100; }
+.modal-inner { background:#2a2030; border:1px solid #4a3a3a; border-radius:10px; padding:24px; min-width:300px; max-width:500px; text-align:center; }
+.modal-inner button { padding:8px 20px; margin:6px; border:none; border-radius:5px; cursor:pointer; font-size:0.9em; background:#8b5e3c; color:#fff; }
+
+/* Card flip animation */
+@keyframes flipIn {
+  0% { transform: rotateY(90deg) scale(0.8); opacity:0; }
+  50% { transform: rotateY(-10deg) scale(1.05); }
+  100% { transform: rotateY(0deg) scale(1); opacity:1; }
+}
+.card-flip {
+  display:inline-block; padding:8px 12px; margin:3px; border-radius:6px;
+  animation: flipIn 0.5s ease-out forwards;
+  color:#fff; font-weight:bold; font-size:0.9em;
+}
+.card-flip.t1 { background:#c0392b; }
+.card-flip.t2 { background:#2980b9; }
+.card-flip.t3 { background:#27ae60; }
+.card-flip.t4 { background:#7f8c8d; }
+
+@keyframes coinDrop {
+  0% { transform: translateY(-20px); opacity:0; }
+  100% { transform: translateY(0); opacity:1; }
+}
+.coin-anim { animation: coinDrop 0.4s ease-out forwards; }
+
+@keyframes diceShake {
+  0%,100% { transform: rotate(0deg) scale(1); }
+  20% { transform: rotate(15deg) scale(1.2); }
+  40% { transform: rotate(-15deg) scale(1.2); }
+  60% { transform: rotate(10deg) scale(1.1); }
+  80% { transform: rotate(-5deg) scale(1.05); }
+}
+.dice-anim { display:inline-block; animation: diceShake 0.6s ease-out; font-size:1.3em; }
+
+/* Responsive */
+@media(max-width:900px) { #game { flex-direction:column; } #players-panel { flex:0 0 auto; flex-direction:row; flex-wrap:wrap; } }
+</style>
+</head>
+<body>
+
+<!-- LOBBY -->
+<div id="lobby">
+  <h1>大宋百商图</h1>
+  <p class="sub">多人联机 · 卡牌构筑 · 模拟经营</p>
+  <div><input id="nameInput" placeholder="输入你的名字"></div>
+  <button onclick="createRoom()">创建房间</button>
+  <div class="join-row">
+    <input id="roomInput" placeholder="输入房间号">
+    <button onclick="joinRoom()">加入房间</button>
+  </div>
+  <div id="lobbyError" class="error"></div>
+  <div id="roomInfo" style="margin-top:12px;color:#8a7a6a;"></div>
+</div>
+
+<!-- GAME -->
+<div id="game" class="hidden">
+  <div id="players-panel" class="panel"></div>
+  <div id="center-panel">
+    <div id="phase-indicator"></div>
+    <div id="event-banner" class="hidden"></div>
+    <div id="customer-queue"></div>
+    <div id="shop-market"></div>
+    <div id="my-board" class="panel"></div>
+    <div id="actions"></div>
+    <div id="log" class="panel"></div>
+  </div>
+</div>
+
+<!-- MODALS -->
+<div id="modalRoll" class="modal hidden">
+  <div class="modal-inner">
+    <h2>掷骰子决定起始玩家</h2>
+    <p>点数最大者先手</p>
+    <div id="rollResults" style="margin:12px 0;"></div>
+    <button onclick="rollDiceForStart()" id="rollBtn">掷骰子</button>
+  </div>
+</div>
+
+<div id="modalBuy" class="modal hidden">
+  <div class="modal-inner" id="modalBuyContent"></div>
+</div>
+
+<div id="modalWin" class="modal hidden">
+  <div class="modal-inner" id="modalWinContent"></div>
+</div>
+
+<div id="modalAnimate" class="modal hidden">
+  <div class="modal-inner" id="modalAnimateContent" style="min-width:320px;font-size:1.1em;"></div>
+</div>
+
+<script>
+// ============ CLIENT STATE ============
+const SHOP_PRICES = {guasi:6,cuju:6,shufang:6,jiusi:7,chouduan:7,goulan:8,ciqi:9,yinzi:5,guanpu:5,chaguan:5,shuoshu:5,shoushi:5};
+let ws;
+let state = null;
+let myId = '';
+let roomId = '';
+let lastServeId = null; // track serve animation
+
+// ============ WEBSOCKET ============
+function connect() {
+  const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(`${protocol}//${location.host}`);
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === 'joined') {
+      myId = msg.playerId;
+      roomId = msg.roomId;
+      document.getElementById('roomInfo').textContent = `房间号: ${roomId} | 等待玩家加入...`;
+    } else if (msg.type === 'state') {
+      state = msg.state;
+      render();
+    } else if (msg.type === 'phase') {
+      if (msg.phase === 'rolling') showRollModal(msg);
+    } else if (msg.type === 'roll_result') {
+      showRollResults(msg.results);
+    } else if (msg.type === 'choose_shop') {
+      showChooseShop(msg.shops);
+    } else if (msg.type === 'error') {
+      document.getElementById('lobbyError').textContent = msg.msg;
+    }
+  };
+  ws.onclose = () => { document.getElementById('lobbyError').textContent = '连接断开,请刷新页面'; };
+}
+
+function send(msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); }
+
+// ============ LOBBY ============
+function createRoom() {
+  const name = document.getElementById('nameInput').value.trim() || '玩家' + Math.floor(Math.random()*100);
+  send({ type: 'create', name });
+}
+function joinRoom() {
+  const name = document.getElementById('nameInput').value.trim() || '玩家' + Math.floor(Math.random()*100);
+  const rid = document.getElementById('roomInput').value.trim();
+  if (!rid) return;
+  send({ type: 'join', roomId: rid, name });
+}
+function startGame() { send({ type: 'start' }); }
+
+// ============ RENDER ============
+const lobby = document.getElementById('lobby');
+const game = document.getElementById('game');
+
+function render() {
+  if (!state) return;
+  if (state.gameState === 'waiting') {
+    lobby.classList.remove('hidden');
+    game.classList.add('hidden');
+    document.getElementById('roomInfo').innerHTML = `房间号: <b>${roomId}</b> | 玩家: ${state.players.map(p=>p.name).join(', ')} | ${state.players.length}人`;
+    document.getElementById('roomInfo').innerHTML += ` <br><button onclick="startGame()" style="margin-top:12px;padding:8px 24px;background:#f0c060;color:#1a1520;border:none;border-radius:6px;cursor:pointer;font-size:1em;font-weight:bold;">开始游戏 (${state.players.length}人)</button>`;
+    return;
+  }
+  if (state.gameState === 'rolling') {
+    lobby.classList.add('hidden');
+    game.classList.add('hidden');
+    document.getElementById('modalRoll').classList.remove('hidden');
+    showRollResults(state.rollResults || []);
+    return;
+  }
+
+  lobby.classList.add('hidden');
+  game.classList.remove('hidden');
+  // Hide roll modal when game starts
+  document.getElementById('modalRoll').classList.add('hidden');
+
+  // Phase indicator
+  const isMyTurn = state.turnPlayerId === myId;
+  const phaseNames = { buy: '购买阶段', prepare: '备菜阶段', serve: '招待阶段' };
+  const ph = document.getElementById('phase-indicator');
+  ph.textContent = `${state.turnPlayerName} 的回合 · ${phaseNames[state.phase]}${isMyTurn ? ' ← 轮到你了' : ''}`;
+  ph.style.background = isMyTurn ? '#3a2a1a' : 'transparent';
+
+  // Event banner
+  const eb = document.getElementById('event-banner');
+  if (state.eventActive) {
+    eb.classList.remove('hidden');
+    eb.innerHTML = `<span>📜 ${state.eventActive.name}</span> <span class="ev-desc">${state.eventActive.desc}</span>`;
+  } else { eb.classList.add('hidden'); }
+
+  renderPlayers();
+  renderCustomerQueue();
+  renderShopMarket();
+  renderMyBoard();
+  renderActions();
+  renderLog();
+  renderModals();
+  checkServeAnimation();
+  checkEventPopup();
+  checkToast();
+}
+
+function renderPlayers() {
+  const panel = document.getElementById('players-panel');
+  panel.innerHTML = state.players.map(p => {
+    const isMe = p.id === myId;
+    const isCurrent = p.id === state.turnPlayerId;
+    return `<div class="player-mini ${isCurrent ? 'current' : ''}">
+      <div class="pname">${isMe ? '★ ' : ''}${p.name}${isCurrent ? ' ←' : ''}</div>
+      <div class="pinfo">💰${p.money}两 | 🏠${p.builtCount}/${state.winShops} | 🃏${p.cardCount}张</div>
+    </div>`;
+  }).join('');
+}
+
+function renderCustomerQueue() {
+  const el = document.getElementById('customer-queue');
+  const isMyTurn = state.turnPlayerId === myId && state.phase === 'serve';
+  el.innerHTML = state.customerQueue.map((c, i) => `
+    <div class="customer-card ${isMyTurn ? '' : 'no-click'}" onclick="${isMyTurn ? `serveCustomer('${c.id}')` : ''}" style="${isMyTurn ? '' : 'cursor:default;opacity:0.7'}">
+      ${c.tips > 0 ? `<div class="c-tip">+${c.tips}💰</div>` : ''}
+      <div class="c-num">${c.menuNum}</div>
+      <div style="font-size:0.8em;color:#8a8a8a;">道菜</div>
+      <div class="c-shops">${c.shops.slice(0,5).map(s => ({guasi:'卦肆',cuju:'蹴鞠',shufang:'书坊',jiusi:'酒肆',chouduan:'绸缎',goulan:'勾栏',ciqi:'瓷器',yinzi:'饮子',guanpu:'关扑',chaguan:'茶馆',shuoshu:'说书',shoushi:'首饰'}[s]||s)).join(' ')}</div>
+      ${i < state.customerQueue.length-1 ? `<div style="color:#e06060;font-size:0.7em;margin-top:4px;">跳过${state.customerQueue.length-1-i}元</div>` : `<div style="color:#60b060;font-size:0.7em;">免费</div>`}
+    </div>
+  `).join('');
+}
+
+function renderShopMarket() {
+  const el = document.getElementById('shop-market');
+  const isMyTurn = state.turnPlayerId === myId && state.phase === 'buy';
+  el.innerHTML = state.shopMarket.map(s => `
+    <div class="shop-card" onclick="${isMyTurn ? `buyShop()` : ''}" style="${isMyTurn ? '' : 'cursor:default;opacity:0.7'}">
+      <div class="s-img" style="background-image:url('images/shops/${s.type}.jpg')"></div>
+      <div class="s-name">${s.name}</div>
+      <div class="s-desc">${s.desc}</div>
+    </div>
+  `).join('');
+}
+
+function renderMyBoard() {
+  const el = document.getElementById('my-board');
+  const me = state.players.find(p => p.id === myId);
+  if (!me) { el.innerHTML = ''; return; }
+
+  // Board background
+  let boardHtml = '<div class="board-bg"></div>';
+  // Foundations
+  boardHtml += '<div class="section"><div class="s-title">🏗️ 我的店铺</div><div class="foundations">' +
+    Array.from({length: 8}, (_, i) => {
+      const f = state.myFunds?.find(fd => fd.index === i);
+      const isMyTurn = state.turnPlayerId === myId && state.phase === 'buy';
+      if (f && f.built) {
+        const sn = ({guasi:'卦肆',cuju:'蹴鞠',shufang:'书坊',jiusi:'酒肆',chouduan:'绸缎',goulan:'勾栏',ciqi:'瓷器',yinzi:'饮子',guanpu:'关扑',chaguan:'茶馆',shuoshu:'说书',shoushi:'首饰'})[f.shopType]||f.shopType;
+        return `<div class="foundation built" title="${sn}\n点击看详情" onclick="showShopDetail('${f.shopType}')" style="cursor:pointer;background-image:url('images/shops/${f.shopType}.jpg');background-size:cover;background-position:center;color:#fff;text-shadow:0 0 3px #000;">${sn.slice(0,2)}</div>`;
+      } else if (f) {
+        const sn = ({guasi:'卦肆',cuju:'蹴鞠',shufang:'书坊',jiusi:'酒肆',chouduan:'绸缎',goulan:'勾栏',ciqi:'瓷器',yinzi:'饮子',guanpu:'关扑',chaguan:'茶馆',shuoshu:'说书',shoushi:'首饰'})[f.shopType]||f.shopType;
+        const buildCost = ({guasi:6,cuju:6,shufang:6,jiusi:7,chouduan:7,goulan:8,ciqi:9,yinzi:5,guanpu:5,chaguan:5,shuoshu:5,shoushi:5})[f.shopType]||5;
+        return `<div class="foundation owned" title="点击建造 ${sn}(${buildCost}两)" onclick="${isMyTurn ? `buildShop(${f.index})` : ''}" style="${isMyTurn ? 'cursor:pointer;' : ''}">待建<br>${sn.slice(0,2)}<br><span style="font-size:0.6em;">${buildCost}两</span></div>`;
+      } else {
+        return `<div class="foundation"><span class="fcost">${state.foundationCost[i]}两</span></div>`;
+      }
+    }).join('') +
+    '</div></div>';
+
+  // Kitchen cards
+  const kHtml = '<div class="section"><div class="s-title">🍳 后厨（' + (state.myKitchen?.length || 0) + '张） | 雅阁背面：' + (state.myYageCount || 0) + '张</div><div class="kitchen-cards">' +
+    (state.myKitchen || []).map(c => `
+      <div class="menu-card t${c.tier}" title="${c.tier}品 | 收入:${c.tier===1?'2+骰子':c.tier===4?'1':c.tier===3?'2':'3'}">${c.tier}品</div>
+    `).join('') +
+    '</div></div>';
+
+  el.innerHTML = boardHtml + kHtml;
+}
+
+function renderActions() {
+  const el = document.getElementById('actions');
+  const isMyTurn = state.turnPlayerId === myId;
+  if (!isMyTurn) { el.innerHTML = '<span style="color:#8a7a6a;">等待其他玩家操作...</span>'; return; }
+
+  let html = '';
+  if (state.phase === 'buy') {
+    html += '<button class="btn-buy" onclick="buyShop()">🏗️ 买店铺 + 建房</button>';
+    html += '<button class="btn-menu" onclick="showBuyMenu()">🍜 买菜单</button>';
+    html += '<button class="btn-skip" onclick="skipBuy()">跳过购买</button>';
+  } else if (state.phase === 'prepare') {
+    html += '<button class="btn-upgrade" onclick="showUpgrade()">⬆️ 升级菜单（3两）</button>';
+    html += '<button class="btn-remove" onclick="showRemove()">🗑️ 剔菜（3两）</button>';
+    html += '<button class="btn-skip" onclick="skipPrepare()">跳过备菜</button>';
+  } else if (state.phase === 'serve') {
+    html += '<span style="color:#c0a070;">👆 必须选择一位客人招待（点击客人牌）</span> ';
+  }
+  el.innerHTML = html;
+}
+
+function renderLog() {
+  const el = document.getElementById('log');
+  el.innerHTML = (state.logs || []).slice(-15).map(l => `<div class="log-line">${l}</div>`).join('');
+  el.scrollTop = el.scrollHeight;
+}
+
+function renderModals() {
+  // Win modal
+  if (state.gameState === 'ended') {
+    const modal = document.getElementById('modalWin');
+    modal.classList.remove('hidden');
+    const w = state.players.filter(p => p.builtCount >= state.winShops && p.money >= state.winMoney);
+    w.sort((a, b) => b.money - a.money);
+    document.getElementById('modalWinContent').innerHTML = `
+      <h2>游戏结束</h2>
+      ${w.length > 0 ? `<p style="font-size:1.3em;color:#f0c060;">🏆 ${w[0].name} 获胜！</p><p>${w[0].money}两 · ${w[0].builtCount}间店铺</p>` : '<p>无人达成条件</p>'}
+      <p style="margin-top:12px;color:#8a7a6a;">刷新页面重新开局</p>
+    `;
+  }
+}
+
+function rollDiceForStart() {
+  document.getElementById('rollBtn').disabled = true;
+  send({ type: 'roll_start' });
+}
+
+function showRollModal(msg) {
+  document.getElementById('modalRoll').classList.remove('hidden');
+  document.getElementById('rollBtn').disabled = false;
+  document.getElementById('rollResults').innerHTML = '';
+}
+
+let prevResultsLen = 0;
+function showRollResults(results) {
+  const isNew = results.length > prevResultsLen;
+  prevResultsLen = results.length;
+  document.getElementById('rollResults').innerHTML = results.map(r =>
+    `<div style="margin:4px 0;font-size:1.1em;">${r.playerName}: <span class="${isNew&&r===results[results.length-1]?'dice-anim':''}">🎲 <b style="font-size:1.5em;">${r.dice}</b></span></div>`
+  ).join('');
+  if (results.length >= (state.players||[]).length) {
+    prevResultsLen = 0;
+    document.getElementById('rollBtn').textContent = '等待结算...';
+    document.getElementById('rollBtn').disabled = true;
+  } else {
+    document.getElementById('rollBtn').disabled = false;
+  }
+}
+
+// ============ GAME ACTIONS ============
+function getMyMoney() { return (state.players.find(p=>p.id===myId)||{}).money||0; }
+
+function buyShop() {
+  const myMoney = getMyMoney();
+  const fundCount = (state.myFunds || []).length;
+  if (fundCount >= 8) { toast('地基已满（8块）'); return; }
+  const fCost = state.foundationCost[fundCount] || 0;
+  if (myMoney < fCost) { toast(`现金不足！地价需${fCost}两，余额${myMoney}两`); return; }
+  if (!state.shopMarket || state.shopMarket.length === 0) { toast('店铺市场已空'); return; }
+  document.getElementById('modalBuy').classList.remove('hidden');
+  document.getElementById('modalBuyContent').innerHTML = `
+    <h3>买店铺 | 余额${myMoney}两</h3>
+    ${state.shopMarket.map(s => {
+      const shopPrice = SHOP_PRICES[s.type]||5;
+      return `<button onclick="doConfirmBuy('${s.id}',${true},${fCost},${shopPrice})" style="margin:4px;padding:8px 12px;">${s.name} [买地${fCost}+建${shopPrice}=${fCost+shopPrice}两]</button>
+      <button onclick="doConfirmBuy('${s.id}',${false},${fCost},${shopPrice})" style="margin:4px;padding:8px 12px;">${s.name} [只买地${fCost}两]</button><br>`;
+    }).join('')}
+    <p style="color:#8a7a6a;font-size:0.8em;">每回合最多买1块地+建1间铺，须按顺序建造</p>
+    <button onclick="closeModal('modalBuy')" style="margin-top:8px;background:#4a3a4a;">取消</button>
+  `;
+}
+
+function doConfirmBuy(shopId, buildNow, fCost, shopPrice) {
+  const total = buildNow ? fCost + shopPrice : fCost;
+  document.getElementById('modalBuyContent').innerHTML = `
+    <h3>${buildNow?'买+建':'只买不建'} 共${total}两？</h3>
+    <button onclick="send({type:'action',action:'buy_shop',data:{shopId:'${shopId}',buildNow:${buildNow}}});closeModal('modalBuy');" style="padding:8px 20px;background:#8b5e3c;color:#fff;border:none;border-radius:5px;cursor:pointer;">确认</button>
+    <button onclick="closeModal('modalBuy')" style="padding:8px 20px;background:#4a3a4a;color:#fff;border:none;border-radius:5px;cursor:pointer;margin-left:8px;">取消</button>`;
+}
+
+function doBuyShop(shopId, buildNow) {
+  closeModal('modalBuy');
+  const s = (state.shopMarket||[]).find(s => s.id === shopId);
+  if (!s) { toast('店铺已失效，请重新选择'); return; }
+  const fundCount = (state.myFunds||[]).length;
+  const fCost = state.foundationCost[fundCount]||0;
+  const shopPrice = SHOP_PRICES[s.type]||5;
+  const myMoney = getMyMoney();
+  const total = buildNow ? fCost + shopPrice : fCost;
+  if (myMoney < total) { toast(`现金不足！需${total}两，余额${myMoney}两`); return; }
+  document.getElementById('modalBuy').classList.remove('hidden');
+  document.getElementById('modalBuyContent').innerHTML = `
+    <h3>${msg}</h3>
+    <button onclick="send({type:'action',action:'buy_shop',data:{shopId:'${shopId}',buildNow:${buildNow}}});closeModal('modalBuy');" style="padding:8px 20px;background:#8b5e3c;color:#fff;border:none;border-radius:5px;cursor:pointer;">确认</button>
+    <button onclick="closeModal('modalBuy')" style="padding:8px 20px;background:#4a3a4a;color:#fff;border:none;border-radius:5px;cursor:pointer;margin-left:8px;">取消</button>
+  `;
+}
+
+function toast(msg) {
+  document.getElementById('modalBuy').classList.remove('hidden');
+  document.getElementById('modalBuyContent').innerHTML = `
+    <div style="text-align:center;">
+      <p style="font-size:1.1em;color:#e0a060;">${msg}</p>
+      <button onclick="closeModal('modalBuy')" style="margin-top:12px;padding:8px 20px;background:#4a3a4a;color:#fff;border:none;border-radius:5px;cursor:pointer;">关闭</button>
+    </div>`;
+}
+
+function showBuyMenu() {
+  document.getElementById('modalBuy').classList.remove('hidden');
+  document.getElementById('modalBuyContent').innerHTML = `
+    <h3>购买菜单牌（只能直接买三品，二品一品需升级获得）</h3>
+    ${[3].map(t => {
+      const count = state.menuMarket[t] || 0;
+      const cost = 3;
+      const income = '收入2';
+      if (count === 0) return '<p style="color:#e06060;">三品已售罄</p>';
+      return `<button onclick="doBuyMenu(${t})" style="margin:4px;padding:8px 16px;font-size:1.1em;">三品(${count}张) - ${cost}两 | 收入2</button>`;
+    }).join('')}
+    <p style="margin-top:8px;color:#8a7a6a;">二品/一品通过备菜阶段升级获得</p>
+    <button onclick="closeModal('modalBuy')" style="margin-top:8px;background:#4a3a4a;">取消</button>
+  `;
+}
+
+function doBuyMenu(tier) {
+  closeModal('modalBuy');
+  if (getMyMoney() < 3) { toast(`现金不足！需3两，余额${getMyMoney()}两`); return; }
+  document.getElementById('modalBuy').classList.remove('hidden');
+  document.getElementById('modalBuyContent').innerHTML = `
+    <h3>确认购买 ${tier}品菜单（3两）？</h3>
+    <p>本回合不能同时买店铺</p>
+    <button onclick="send({type:'action',action:'buy_menu',data:{tier:${tier}}});closeModal('modalBuy');" style="padding:8px 20px;background:#8b5e3c;color:#fff;border:none;border-radius:5px;cursor:pointer;">确认</button>
+    <button onclick="closeModal('modalBuy')" style="padding:8px 20px;background:#4a3a4a;color:#fff;border:none;border-radius:5px;cursor:pointer;margin-left:8px;">取消</button>
+  `;
+}
+
+function showUpgrade() {
+  if (getMyMoney() < 3) { toast(`现金不足！升级需3两，余额${getMyMoney()}两`); return; }
+  const cards = state.myKitchen || [];
+  const upgradable = cards.filter(c => c.tier === 2 || c.tier === 3);
+  document.getElementById('modalBuy').classList.remove('hidden');
+  if (upgradable.length === 0) {
+    document.getElementById('modalBuyContent').innerHTML = `
+      <h3>升级菜单（3两）</h3>
+      <p style="color:#e06060;">后厨还没有三品或二品菜单</p>
+      <p style="color:#8a7a6a;">先招待客人让菜进入后厨</p>
+      <button onclick="closeModal('modalBuy')" style="margin-top:8px;background:#4a3a4a;">关闭</button>`;
+    return;
+  }
+  document.getElementById('modalBuyContent').innerHTML = `
+    <h3>升级菜单（3两）| 一品剩余:${state.menuMarket[1]||0}张</h3>
+    ${upgradable.map(c => `
+      <button onclick="doUpgrade('${c.id}')" style="margin:4px;padding:8px 12px;">${c.tier}品 → ${c.tier-1}品 (-3两)</button>
+    `).join('')}
+    <button onclick="closeModal('modalBuy')" style="margin-top:8px;background:#4a3a4a;">取消</button>
+  `;
+}
+
+function doUpgrade(cardId) {
+  send({ type: 'action', action: 'upgrade_menu', data: { cardId } });
+  closeModal('modalBuy');
+}
+
+function showRemove() {
+  if (getMyMoney() < 3) { toast(`现金不足！剔菜需3两，余额${getMyMoney()}两`); return; }
+  const cards = state.myKitchen || [];
+  const total = (state.myYageCount||0) + cards.length;
+  document.getElementById('modalBuy').classList.remove('hidden');
+  if (total <= 6) {
+    document.getElementById('modalBuyContent').innerHTML = `
+      <h3>剔菜（3两）</h3>
+      <p style="color:#e06060;">个人牌库仅${total}张，不能剔菜（需>6张）</p>
+      <button onclick="closeModal('modalBuy')" style="margin-top:8px;background:#4a3a4a;">关闭</button>`;
+    return;
+  }
+  if (cards.length === 0) {
+    document.getElementById('modalBuyContent').innerHTML = `
+      <h3>剔菜（3两）</h3>
+      <p style="color:#e06060;">后厨还没有菜单可剔除</p>
+      <p style="color:#8a7a6a;">先招待客人让菜进入后厨</p>
+      <button onclick="closeModal('modalBuy')" style="margin-top:8px;background:#4a3a4a;">关闭</button>`;
+    return;
+  }
+  document.getElementById('modalBuyContent').innerHTML = `
+    <h3>剔菜（3两）</h3>
+    ${cards.map(c => `
+      <button onclick="doRemove('${c.id}')" style="margin:4px;padding:8px 12px;">🗑️ ${c.tier}品 (-3两)</button>
+    `).join('')}
+    <button onclick="closeModal('modalBuy')" style="margin-top:8px;background:#4a3a4a;">取消</button>
+  `;
+}
+
+function doRemove(cardId) {
+  send({ type: 'action', action: 'remove_menu', data: { cardId } });
+  closeModal('modalBuy');
+}
+
+function serveCustomer(customerId) {
+  const c = state.customerQueue.find(c => c.id === customerId);
+  const idx = state.customerQueue.indexOf(c);
+  const skipCost = state.customerQueue.length - 1 - idx;
+  if (skipCost > getMyMoney()) { toast(`现金不足！跳过需${skipCost}两，余额${getMyMoney()}两，请选右边的客人`); return; }
+  const msg = skipCost > 0 ? `跳过${skipCost}位客人(${skipCost}两)，确认招待？` : '确认招待这位客人？';
+  document.getElementById('modalBuy').classList.remove('hidden');
+  document.getElementById('modalBuyContent').innerHTML = `
+    <h3>${msg}</h3>
+    <p style="color:#c0a070;">吃${c.menuNum}道菜，逛${c.shops.length}种店</p>
+    <button onclick="doServe('${customerId}')" style="padding:8px 20px;background:#8b5e3c;color:#fff;border:none;border-radius:5px;cursor:pointer;">确认</button>
+    <button onclick="closeModal('modalBuy')" style="padding:8px 20px;background:#4a3a4a;color:#fff;border:none;border-radius:5px;cursor:pointer;margin-left:8px;">取消</button>
+  `;
+}
+function doServe(customerId) {
+  closeModal('modalBuy');
+  send({ type: 'action', action: 'serve', data: { customerId } });
+}
+
+function buildShop(fIndex) {
+  const f = state.myFunds.find(fd => fd.index === fIndex);
+  const buildCost = f ? (SHOP_PRICES[f.shopType]||5) : 5;
+  if (getMyMoney() < buildCost) { toast(`现金不足！建造需${buildCost}两，余额${getMyMoney()}两`); return; }
+  document.getElementById('modalBuy').classList.remove('hidden');
+  document.getElementById('modalBuyContent').innerHTML = `
+    <h3>确认建造（${buildCost}两）？</h3>
+    <button onclick="send({type:'action',action:'build',data:{fIndex:${fIndex}}});closeModal('modalBuy');" style="padding:8px 20px;background:#6a4a2a;color:#fff;border:none;border-radius:5px;cursor:pointer;">确认</button>
+    <button onclick="closeModal('modalBuy')" style="padding:8px 20px;background:#4a3a4a;color:#fff;border:none;border-radius:5px;cursor:pointer;margin-left:8px;">取消</button>
+  `;
+}
+
+function skipBuy() { send({ type: 'action', action: 'skip_buy' }); }
+function skipPrepare() { send({ type: 'action', action: 'skip_prepare' }); }
+function skipServe() { send({ type: 'action', action: 'skip_serve' }); }
+function showShopDetail(shopType) {
+  const me = state.players.find(p=>p.id===myId);
+  const owned = me ? me.builtShops.filter(s=>s===shopType).length : 0;
+  const info = {
+    guasi:{name:'卦肆',base:'🎲掷骰子1-6',syn:'关扑铺每间+2'},
+    cuju:{name:'蹴鞠场',base:'顾客光顾时多吃2道菜/间',syn:'无联动'},
+    shufang:{name:'书坊',base:'+3',syn:'茶馆每间+2'},
+    jiusi:{name:'酒肆',base:'吃菜数+1',syn:'说书场每间+1'},
+    goulan:{name:'勾栏瓦肆',base:'收入=已建房屋数',syn:'无联动'},
+    ciqi:{name:'瓷器铺',base:'+6',syn:'首饰铺每间+1'},
+    yinzi:{name:'饮子铺',base:'+2',syn:'说书场每间+1'},
+    guanpu:{name:'关扑铺',base:'+2',syn:'饮子铺每间+2'},
+    chaguan:{name:'茶馆',base:'+2',syn:'说书场每间+1'},
+    shuoshu:{name:'说书场',base:'+2',syn:'首饰铺每间+1'},
+    shoushi:{name:'首饰铺',base:'+2',syn:'说书场每间+1'},
+    chouduan:{name:'绸缎庄',base:'+4',syn:'首饰铺每间+1'},
+  }[shopType]||{name:shopType,base:'?',syn:'?'};
+  document.getElementById('modalBuy').classList.remove('hidden');
+  document.getElementById('modalBuyContent').innerHTML = `
+    <h3>${info.name} x${owned}间</h3>
+    <p>基础收入: ${info.base}</p>
+    <p>联动加成: ${info.syn}</p>
+    <button onclick="closeModal('modalBuy')" style="margin-top:8px;background:#4a3a4a;">关闭</button>`;
+}
+
+function showChooseShop(shops) {
+  document.getElementById('modalBuy').classList.remove('hidden');
+  document.getElementById('modalBuyContent').innerHTML = `
+    <h3>🏪 门可罗雀 — 只能选一家店结算</h3>
+    ${shops.map(st => {
+      const name = ({guasi:'卦肆',cuju:'蹴鞠',shufang:'书坊',jiusi:'酒肆',chouduan:'绸缎',goulan:'勾栏',ciqi:'瓷器',yinzi:'饮子',guanpu:'关扑',chaguan:'茶馆',shuoshu:'说书',shoushi:'首饰'})[st]||st;
+      return `<button onclick="send({type:'action',action:'serve_pick',data:{shopType:'${st}'}});closeModal('modalBuy');" style="margin:6px;padding:10px 20px;background:#6a4a2a;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:1em;">${name}</button>`;
+    }).join('')}
+  `;
+}
+
+function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+function checkServeAnimation() {
+  if (!state.lastServe) return;
+  const sid = JSON.stringify(state.lastServe);
+  if (sid === lastServeId) return;
+  lastServeId = sid;
+  const s = state.lastServe;
+  const modal = document.getElementById('modalAnimate');
+  const content = document.getElementById('modalAnimateContent');
+  modal.classList.remove('hidden');
+  content.innerHTML = '';
+
+  const cards = s.menuBreakdown.split(',').map(c => {
+    const tier = c.trim().match(/(\d)品/)?.[1] || '4';
+    return {tier, text: c.trim()};
+  });
+
+  // Step 1: Title with event info
+  let eventNote = s.eventEffect ? ` (受事件影响: ${s.eventEffect})` : '';
+  let extraNote = s.extraMenu > 0 ? ` + 蹴鞠${s.extraMenu}道` : '';
+  setTimeout(() => {
+    content.innerHTML = `<div style="font-size:1.3em;color:#f0c060;margin-bottom:4px;">━━ ${s.playerName} 招待客人 ━━</div>
+      ${s.skipCost > 0 ? `<div style="color:#e0a060;">💸 跳过${s.skipCost}位客人 小费-${s.skipCost}两</div>` : ''}
+      <div style="color:#8a7a6a;">客人原吃${s.menuNumRaw}道${extraNote} → 实际翻${s.menuDraw}张${eventNote}</div>`;
+  }, 100);
+
+  // Step 2: Flip cards one by one
+  cards.forEach((card, j) => {
+    setTimeout(() => {
+      const existing = content.innerHTML;
+      const isDice = card.text.includes('2+骰');
+      const cls = isDice ? 'card-flip t1 dice-anim' : `card-flip t${card.tier}`;
+      content.innerHTML = existing.replace('翻'+s.menuDraw+'张菜单...', '') +
+        `<span class="${cls}" style="animation-delay:0s;">${isDice ? '🎲' : ''}${card.text}</span>`;
+    }, 600 + j * 400);
+  });
+
+  // Step 3: Menu income total
+  const menuStart = 600 + cards.length * 400;
+  setTimeout(() => {
+    content.innerHTML += `<div style="margin-top:12px;color:#60b060;font-size:1.1em;" class="coin-anim">🍜 菜单收入 +${s.menuIncome}两</div>`;
+  }, menuStart);
+
+  // Step 4: Shop income
+  let nextTime = menuStart + 600;
+  if (s.shopResults.length > 0) {
+    s.shopResults.forEach((r, j) => {
+      setTimeout(() => {
+        const cls = r.includes('🎲') ? 'dice-anim' : 'coin-anim';
+        content.innerHTML += `<div class="${cls}">🏪 ${r}</div>`;
+      }, nextTime + j * 400);
+    });
+    nextTime += s.shopResults.length * 400 + 400;
+    setTimeout(() => {
+      content.innerHTML += `<div style="color:#60b060;font-size:1.1em;" class="coin-anim">店铺收入 +${s.shopIncome}两</div>`;
+    }, nextTime);
+  }
+
+  // Step 5: Total + confirm button
+  const finalTime = nextTime + 800;
+  setTimeout(() => {
+    content.innerHTML += `<div style="font-size:1.3em;color:#f0c060;margin-top:12px;border-top:1px solid #4a3a3a;padding-top:8px;" class="coin-anim">💰 总收入 +${s.totalIncome}两 → 余额 ${s.balance}两</div>
+    <button onclick="document.getElementById('modalAnimate').classList.add('hidden')" style="margin-top:12px;padding:8px 32px;background:#f0c060;color:#1a1520;border:none;border-radius:6px;cursor:pointer;font-size:1em;font-weight:bold;">确认，下一位</button>`;
+  }, finalTime);
+}
+
+let lastToast = null;
+function checkToast() {
+  if (!state.toast) return;
+  if (state.toast === lastToast) return;
+  lastToast = state.toast;
+  toast(state.toast);
+}
+
+let lastEventId = null;
+function checkEventPopup() {
+  if (!state.lastEvent) return;
+  const eid = JSON.stringify(state.lastEvent);
+  if (eid === lastEventId) return;
+  lastEventId = eid;
+  const ev = state.lastEvent;
+  const cls = ev.duration === 'ongoing' ? '#c0392b' : '#e67e22';
+  document.getElementById('modalAnimate').classList.remove('hidden');
+  document.getElementById('modalAnimateContent').innerHTML = `
+    <div style="font-size:1.4em;color:${cls};margin-bottom:8px;">📜 ${ev.name}</div>
+    <div style="font-size:1.1em;color:#e8d5b0;">${ev.desc}</div>
+    <div style="margin-top:8px;color:#8a7a6a;">${ev.duration==='ongoing'?'持续效果（直到新事件覆盖）':'一次性效果'}</div>
+    <button onclick="document.getElementById('modalAnimate').classList.add('hidden')" style="margin-top:12px;padding:8px 32px;background:#f0c060;color:#1a1520;border:none;border-radius:6px;cursor:pointer;font-size:1em;font-weight:bold;">知道了</button>`;
+}
+
+// ============ INIT ============
+connect();
+</script>
+</body>
+</html>

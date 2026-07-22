@@ -1,0 +1,16 @@
+{
+  "name": "dasong-baishangtu",
+  "version": "1.0.0",
+  "description": "大宋百商图 - 线上多人联机桌游",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "ws": "^8.21.1"
+  }
+}
